@@ -180,5 +180,138 @@
                 @endforelse
             </div>
         </div>
+
+        {{-- Slide-Over Drawer: Form Transaksi Biasa --}}
+        @if($showManualForm)
+            <div class="fixed inset-0 z-50 flex justify-end bg-black/25">
+                <div class="w-full max-w-md bg-[#F7F6F2] h-full p-6 border-l border-[#E5E2DC] overflow-y-auto space-y-4">
+                    <div class="flex items-center justify-between border-b border-[#E5E2DC] pb-3">
+                        <div>
+                            <p class="text-[11px] uppercase tracking-widest text-[#64646B]">Input Manual</p>
+                            <h2 class="text-base font-semibold">Form Transaksi Biasa</h2>
+                        </div>
+                        <button
+                            type="button"
+                            wire:click="$set('showManualForm', false)"
+                            class="text-sm text-[#64646B] hover:text-[#18181B]"
+                        >
+                            Tutup
+                        </button>
+                    </div>
+
+                    <form wire:submit="saveManualTransaction" class="space-y-3">
+                        <div>
+                            <label class="text-xs text-[#64646B]">Jenis Transaksi</label>
+                            <select wire:model.live="manualType" class="mt-1 w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-sm">
+                                <option value="expense">Pengeluaran</option>
+                                <option value="income">Pemasukan</option>
+                                <option value="transfer">Transfer Dompet</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="text-xs text-[#64646B]">Dompet Sumber</label>
+                            <select wire:model="manualWalletId" class="mt-1 w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-sm">
+                                @foreach($wallets as $w)
+                                    <option value="{{ $w->id }}">{{ $w->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        @if($manualType === 'transfer')
+                            <div>
+                                <label class="text-xs text-[#64646B]">Dompet Tujuan</label>
+                                <select wire:model="toWalletId" class="mt-1 w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-sm">
+                                    <option value="">Dompet tujuan...</option>
+                                    @foreach($wallets as $w)
+                                        <option value="{{ $w->id }}">{{ $w->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @else
+                            <div>
+                                <label class="text-xs text-[#64646B]">Kantong Virtual</label>
+                                <select wire:model="manualEnvelopeId" class="mt-1 w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-sm">
+                                    <option value="">Tanpa kantong</option>
+                                    @foreach($envelopes->where('type', '!=', 'smoother') as $e)
+                                        <option value="{{ $e->id }}">{{ $e->name }} (#{{ $e->tag_slug }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+
+                        <div>
+                            <label class="text-xs text-[#64646B]">Nominal (Rp)</label>
+                            <input type="number" wire:model="manualAmount" placeholder="Nominal (Rp)" class="mt-1 w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-sm tabular-nums" />
+                        </div>
+
+                        <div>
+                            <label class="text-xs text-[#64646B]">Keterangan</label>
+                            <input type="text" wire:model="manualDescription" placeholder="Keterangan" class="mt-1 w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-sm" />
+                        </div>
+
+                        <div class="pt-2 flex justify-end gap-2">
+                            <button
+                                type="button"
+                                wire:click="$set('showManualForm', false)"
+                                class="px-4 py-2 rounded-lg border border-[#E5E2DC] bg-white text-sm"
+                            >
+                                Batal
+                            </button>
+                            <button type="submit" class="px-4 py-2 rounded-lg bg-[#18181B] text-white text-sm">
+                                Simpan Transaksi
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
     </div>
 </div>
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    (() => {
+        let sakuinChartInstance = null;
+
+        function renderSakuinChart(labels, values) {
+            const canvas = document.getElementById('pureSpendingChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+
+            const safeLabels = Array.isArray(labels) && labels.length ? labels : ['Belum ada data'];
+            const safeValues = Array.isArray(values) && values.length ? values : [1];
+
+            if (sakuinChartInstance) {
+                sakuinChartInstance.destroy();
+            }
+
+            sakuinChartInstance = new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: safeLabels,
+                    datasets: [{
+                        data: safeValues,
+                        backgroundColor: ['#1F4E3D', '#B45309', '#3F6212', '#52525B', '#A16207'],
+                        borderWidth: 1,
+                        borderColor: '#FFFFFF'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right' }
+                    }
+                }
+            });
+        }
+
+        const initialLabels = @json($chartLabels ?? []);
+        const initialValues = @json($chartValues ?? []);
+
+        document.addEventListener('DOMContentLoaded', () => renderSakuinChart(initialLabels, initialValues));
+        document.addEventListener('livewire:navigated', () => renderSakuinChart(initialLabels, initialValues));
+    })();
+</script>
+@endpush
