@@ -24,6 +24,12 @@
 
             <nav class="flex items-center gap-4 text-sm text-[#64646B]">
                 <a href="{{ route('dashboard') }}" class="hover:text-[#18181B] transition">Dashboard</a>
+                @if (Route::has('split.editor'))
+                    <a href="{{ route('split.editor') }}" class="hover:text-[#18181B] transition">Split-Bill</a>
+                @endif
+                @if (Route::has('reports.lpj'))
+                    <a href="{{ route('reports.lpj') }}" class="hover:text-[#18181B] transition">Unduh LPJ PDF</a>
+                @endif
             </nav>
         </div>
     </header>
