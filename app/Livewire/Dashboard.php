@@ -41,6 +41,7 @@ class Dashboard extends Component
     {
         $user = $this->currentUser();
         $this->manualWalletId = $user->wallets()->first()?->id;
+        $this->toWalletId = $user->wallets()->skip(1)->first()?->id ?? $this->manualWalletId;
         $this->manualEnvelopeId = $user->envelopes()->where('type', 'personal')->first()?->id
             ?? $user->envelopes()->first()?->id;
         $this->manualCategoryId = Category::where('type', 'expense')->first()?->id;
@@ -253,6 +254,17 @@ class Dashboard extends Component
         $this->flashMessage = 'Kantong virtual ditambahkan.';
     }
 
+    public function switchToDemo(): void
+    {
+        $demo = User::where('email', 'demo@sakuin.test')->firstOrFail();
+        Auth::login($demo);
+        session()->regenerate();
+
+        $this->mount();
+        $this->errorMessage = null;
+        $this->flashMessage = "Masuk ke akun demo ({$demo->email}).";
+    }
+
     private function currentUser(): User
     {
         if (Auth::check()) {
@@ -285,6 +297,20 @@ class Dashboard extends Component
 
         $categories = Category::whereNull('user_id')->orWhere('user_id', $user->id)->orderBy('name')->get();
 
+        $pureExpenseByCategory = Transaction::with('category')
+            ->where('user_id', $user->id)
+            ->where('type', 'expense')
+            ->where(function ($q) {
+                $q->whereNull('envelope_id')
+                    ->orWhereHas('envelope', fn ($sub) => $sub->where('type', '!=', 'organization'));
+            })
+            ->get()
+            ->groupBy(fn ($tx) => $tx->category?->name ?? 'Lainnya')
+            ->map(fn ($items) => (int) $items->sum('amount'));
+
+        $chartLabels = $pureExpenseByCategory->keys()->values()->all();
+        $chartValues = $pureExpenseByCategory->values()->all();
+
         return view('livewire.dashboard', compact(
             'wallets',
             'envelopes',
@@ -293,7 +319,9 @@ class Dashboard extends Component
             'safeSpendable',
             'openReceivables',
             'transactions',
-            'categories'
+            'categories',
+            'chartLabels',
+            'chartValues'
         ));
     }
 }

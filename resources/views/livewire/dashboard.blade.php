@@ -5,13 +5,22 @@
                 <p class="text-xs uppercase tracking-widest text-[#64646B]">Sakuin Ledger</p>
                 <h1 class="text-2xl font-semibold tracking-tight">Ringkasan Keuangan</h1>
             </div>
-            <button
-                type="button"
-                wire:click="$toggle('showManualForm')"
-                class="px-3.5 py-2 rounded-lg border border-[#E5E2DC] bg-white text-sm hover:border-[#18181B] transition"
-            >
-                {{ $showManualForm ? 'Tutup Form Biasa' : '+ Form Transaksi Biasa' }}
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    wire:click="switchToDemo"
+                    class="px-3.5 py-2 rounded-lg border border-[#E5E2DC] bg-white text-sm hover:border-[#1F4E3D] transition"
+                >
+                    Demo Account
+                </button>
+                <button
+                    type="button"
+                    wire:click="$toggle('showManualForm')"
+                    class="px-3.5 py-2 rounded-lg border border-[#E5E2DC] bg-white text-sm hover:border-[#18181B] transition"
+                >
+                    {{ $showManualForm ? 'Tutup Form Biasa' : '+ Form Transaksi Biasa' }}
+                </button>
+            </div>
         </div>
 
         @if($flashMessage)
@@ -167,6 +176,17 @@
             </div>
         </div>
 
+        {{-- Analitik Pengeluaran Murni --}}
+        <div class="bg-white border border-[#E5E2DC] rounded-xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-semibold">Pengeluaran Pribadi Murni</h2>
+                <span class="text-xs text-[#64646B]">Tanpa talangan & kas organisasi</span>
+            </div>
+            <div class="h-60" wire:ignore>
+                <canvas id="pureSpendingChart"></canvas>
+            </div>
+        </div>
+
         {{-- Riwayat Transaksi --}}
         <div class="bg-white border border-[#E5E2DC] rounded-xl p-5">
             <h2 class="text-sm font-semibold mb-3">Mutasi Terbaru</h2>
@@ -192,3 +212,50 @@
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    (() => {
+        let sakuinChartInstance = null;
+
+        function renderSakuinChart(labels, values) {
+            const canvas = document.getElementById('pureSpendingChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+
+            const safeLabels = Array.isArray(labels) && labels.length ? labels : ['Belum ada data'];
+            const safeValues = Array.isArray(values) && values.length ? values : [1];
+
+            if (sakuinChartInstance) {
+                sakuinChartInstance.destroy();
+            }
+
+            sakuinChartInstance = new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: safeLabels,
+                    datasets: [{
+                        data: safeValues,
+                        backgroundColor: ['#1F4E3D', '#B45309', '#3F6212', '#52525B', '#A16207'],
+                        borderWidth: 1,
+                        borderColor: '#FFFFFF'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right' }
+                    }
+                }
+            });
+        }
+
+        const initialLabels = @json($chartLabels ?? []);
+        const initialValues = @json($chartValues ?? []);
+
+        document.addEventListener('DOMContentLoaded', () => renderSakuinChart(initialLabels, initialValues));
+        document.addEventListener('livewire:navigated', () => renderSakuinChart(initialLabels, initialValues));
+    })();
+</script>
+@endpush
