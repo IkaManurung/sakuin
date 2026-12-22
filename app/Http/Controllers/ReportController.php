@@ -16,13 +16,13 @@ class ReportController extends Controller
             ? Auth::user()
             : User::where('email', 'demo@sakuin.test')->firstOrFail();
 
-        $orgEnvelopes = Envelope::where('user_id', $user->id)
+        $orgEnvelopeIds = Envelope::where('user_id', $user->id)
             ->where('type', 'organization')
-            ->get();
+            ->pluck('id');
 
         $transactions = Transaction::with(['wallet', 'envelope'])
             ->where('user_id', $user->id)
-            ->whereIn('envelope_id', $orgEnvelopes->pluck('id'))
+            ->whereIn('envelope_id', $orgEnvelopeIds)
             ->latest('transaction_date')
             ->get();
 
@@ -31,7 +31,6 @@ class ReportController extends Controller
 
         $pdf = Pdf::loadView('pdf.lpj-organisasi', compact(
             'user',
-            'orgEnvelopes',
             'transactions',
             'totalIncome',
             'totalExpense'
