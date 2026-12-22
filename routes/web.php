@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PublicSplitBillController;
+use App\Http\Controllers\ReportController;
 use App\Livewire\Dashboard;
 use App\Livewire\SplitBillEditor;
 use Illuminate\Support\Facades\Route;
