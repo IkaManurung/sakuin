@@ -43,7 +43,7 @@ class Dashboard extends Component
         $this->manualWalletId = $user->wallets()->first()?->id;
         $this->toWalletId = $user->wallets()->skip(1)->first()?->id ?? $this->manualWalletId;
         $this->manualEnvelopeId = $user->envelopes()->where('type', 'personal')->first()?->id
-            ?? $user->envelopes()->first()?->id;
+            ?? $user->envelopes()->where('type', '!=', 'smoother')->first()?->id;
         $this->manualCategoryId = Category::where('type', 'expense')->first()?->id;
     }
 
@@ -205,6 +205,7 @@ class Dashboard extends Component
 
         $this->manualAmount = 0;
         $this->manualDescription = '';
+        $this->showManualForm = false;
         $this->flashMessage = 'Transaksi manual tersimpan.';
     }
 
@@ -232,7 +233,7 @@ class Dashboard extends Component
     {
         $this->validate([
             'newEnvelopeName' => 'required|string|max:60',
-            'newEnvelopeType' => 'required|in:personal,organization,savings,smoother',
+            'newEnvelopeType' => 'required|in:personal,organization,savings',
             'newEnvelopeAllocated' => 'required|integer|min:0',
         ]);
 
@@ -245,7 +246,7 @@ class Dashboard extends Component
             'tag_slug' => $slug,
             'type' => $this->newEnvelopeType,
             'allocated_amount' => $this->newEnvelopeAllocated,
-            'is_locked' => $this->newEnvelopeLocked || $this->newEnvelopeType !== 'personal',
+            'is_locked' => $this->newEnvelopeLocked || $this->newEnvelopeType === 'organization',
         ]);
 
         $this->newEnvelopeName = '';
@@ -279,11 +280,28 @@ class Dashboard extends Component
     {
         $user = $this->currentUser();
         $wallets = Wallet::where('user_id', $user->id)->orderBy('name')->get();
-        $envelopes = Envelope::where('user_id', $user->id)->orderBy('type')->get();
+        $envelopes = Envelope::where('user_id', $user->id)
+            ->where('type', '!=', 'smoother')
+            ->orderBy('type')
+            ->get();
 
         $totalPhysical = (int) $wallets->sum('balance');
+        $orgLockedAmount = (int) $envelopes->where('type', 'organization')->sum('allocated_amount');
         $lockedAmount = (int) $envelopes->where('is_locked', true)->sum('allocated_amount');
+        $personalBalance = max(0, $totalPhysical - $orgLockedAmount);
         $safeSpendable = max(0, $totalPhysical - $lockedAmount);
+
+        $orgWalletIds = Transaction::where('user_id', $user->id)
+            ->whereHas('envelope', fn ($q) => $q->where('type', 'organization'))
+            ->pluck('wallet_id')
+            ->unique();
+
+        $orgWallets = $wallets->whereIn('id', $orgWalletIds)->values();
+        $personalWallets = $wallets->reject(fn ($w) => $orgWalletIds->contains($w->id))->values();
+
+        if ($personalWallets->isEmpty() && $orgWallets->isEmpty()) {
+            $personalWallets = $wallets;
+        }
 
         $receivablesOut = (int) Transaction::where('user_id', $user->id)->where('type', 'receivable_out')->sum('amount');
         $receivablesPaid = (int) Transaction::where('user_id', $user->id)->where('type', 'receivable_paid')->sum('amount');
@@ -313,8 +331,12 @@ class Dashboard extends Component
 
         return view('livewire.dashboard', compact(
             'wallets',
+            'personalWallets',
+            'orgWallets',
             'envelopes',
             'totalPhysical',
+            'orgLockedAmount',
+            'personalBalance',
             'lockedAmount',
             'safeSpendable',
             'openReceivables',

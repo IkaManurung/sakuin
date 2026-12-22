@@ -35,18 +35,18 @@
             </div>
         @endif
 
-        {{-- KPI Cards --}}
+        {{-- KPI Terpisah: Pribadi vs Himpunan vs Talangan --}}
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="bg-white border border-[#E5E2DC] rounded-xl p-4">
-                <p class="text-xs text-[#64646B]">Saldo Aman Dipakai</p>
+                <p class="text-xs text-[#64646B]">Saldo Pribadi (Aman Dipakai)</p>
                 <p class="text-2xl font-semibold tabular-nums mt-1 text-[#1F4E3D]">
-                    Rp{{ number_format($safeSpendable, 0, ',', '.') }}
+                    Rp{{ number_format($personalBalance ?? max(0, $totalPhysical - ($orgLockedAmount ?? $lockedAmount)), 0, ',', '.') }}
                 </p>
             </div>
             <div class="bg-white border border-[#E5E2DC] rounded-xl p-4">
-                <p class="text-xs text-[#64646B]">Total Fisik (Terkunci: Rp{{ number_format($lockedAmount, 0, ',', '.') }})</p>
-                <p class="text-2xl font-semibold tabular-nums mt-1">
-                    Rp{{ number_format($totalPhysical, 0, ',', '.') }}
+                <p class="text-xs text-[#64646B]">Kas Himpunan (Terkunci)</p>
+                <p class="text-2xl font-semibold tabular-nums mt-1 text-[#18181B]">
+                    Rp{{ number_format($orgLockedAmount ?? $lockedAmount, 0, ',', '.') }}
                 </p>
             </div>
             <div class="bg-white border border-[#E5E2DC] rounded-xl p-4">
@@ -85,60 +85,31 @@
             @endif
         </div>
 
-        {{-- Form Transaksi Biasa --}}
-        @if($showManualForm)
-            <form wire:submit="saveManualTransaction" class="bg-white border border-[#E5E2DC] rounded-xl p-5 grid grid-cols-1 md:grid-cols-5 gap-3">
-                <select wire:model.live="manualType" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm">
-                    <option value="expense">Pengeluaran</option>
-                    <option value="income">Pemasukan</option>
-                    <option value="transfer">Transfer Dompet</option>
-                </select>
-
-                <select wire:model="manualWalletId" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm">
-                    @foreach($wallets as $w)
-                        <option value="{{ $w->id }}">{{ $w->name }}</option>
-                    @endforeach
-                </select>
-
-                @if($manualType === 'transfer')
-                    <select wire:model="toWalletId" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm">
-                        <option value="">Dompet tujuan...</option>
-                        @foreach($wallets as $w)
-                            <option value="{{ $w->id }}">{{ $w->name }}</option>
-                        @endforeach
-                    </select>
-                @else
-                    <select wire:model="manualEnvelopeId" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm">
-                        <option value="">Tanpa kantong</option>
-                        @foreach($envelopes as $e)
-                            <option value="{{ $e->id }}">{{ $e->name }} (#{{ $e->tag_slug }})</option>
-                        @endforeach
-                    </select>
-                @endif
-
-                <input type="number" wire:model="manualAmount" placeholder="Nominal (Rp)" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm tabular-nums" />
-                <input type="text" wire:model="manualDescription" placeholder="Keterangan" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm" />
-
-                <div class="md:col-span-5 flex justify-end">
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-[#18181B] text-white text-sm">
-                        Simpan Transaksi
-                    </button>
-                </div>
-            </form>
-        @endif
-
-        {{-- Dompet & Kantong --}}
+        {{-- Dompet Terpisah & Kantong Virtual (Tanpa Smoother) --}}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="bg-white border border-[#E5E2DC] rounded-xl p-5 space-y-3">
-                <h2 class="text-sm font-semibold">Dompet Fisik</h2>
+            <div class="bg-white border border-[#E5E2DC] rounded-xl p-5 space-y-4">
                 <div class="space-y-2">
-                    @foreach($wallets as $w)
+                    <h2 class="text-sm font-semibold">Dompet Pribadi</h2>
+                    @foreach(($personalWallets ?? $wallets) as $w)
                         <div class="flex items-center justify-between text-sm border-b border-[#E5E2DC]/70 pb-2">
                             <span>{{ $w->name }} <span class="text-xs text-[#64646B]">({{ $w->slug }})</span></span>
                             <span class="tabular-nums font-medium">Rp{{ number_format($w->balance, 0, ',', '.') }}</span>
                         </div>
                     @endforeach
                 </div>
+
+                @if(isset($orgWallets) && $orgWallets->isNotEmpty())
+                    <div class="space-y-2 pt-1">
+                        <h2 class="text-sm font-semibold text-[#18181B]">Dompet / Rekening Himpunan</h2>
+                        @foreach($orgWallets as $w)
+                            <div class="flex items-center justify-between text-sm border-b border-[#E5E2DC]/70 pb-2">
+                                <span>{{ $w->name }} <span class="text-xs text-[#64646B]">({{ $w->slug }})</span></span>
+                                <span class="tabular-nums font-medium">Rp{{ number_format($w->balance, 0, ',', '.') }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
                 <form wire:submit="addWallet" class="flex gap-2 pt-2">
                     <input type="text" wire:model="newWalletName" placeholder="Nama dompet (mis. DANA)" class="flex-1 rounded-lg border border-[#E5E2DC] px-3 py-1.5 text-sm" />
                     <input type="number" wire:model="newWalletBalance" placeholder="Saldo" class="w-28 rounded-lg border border-[#E5E2DC] px-3 py-1.5 text-sm tabular-nums" />
@@ -149,7 +120,7 @@
             <div class="bg-white border border-[#E5E2DC] rounded-xl p-5 space-y-3">
                 <h2 class="text-sm font-semibold">Kantong Virtual</h2>
                 <div class="space-y-2">
-                    @foreach($envelopes as $e)
+                    @foreach($envelopes->where('type', '!=', 'smoother') as $e)
                         <div class="flex items-center justify-between text-sm border-b border-[#E5E2DC]/70 pb-2">
                             <div>
                                 <span>{{ $e->name }}</span>
@@ -168,7 +139,6 @@
                         <option value="personal">Pribadi</option>
                         <option value="organization">Organisasi</option>
                         <option value="savings">Tabungan</option>
-                        <option value="smoother">Smoother</option>
                     </select>
                     <input type="number" wire:model="newEnvelopeAllocated" placeholder="Alokasi" class="rounded-lg border border-[#E5E2DC] px-2.5 py-1.5 text-sm tabular-nums" />
                     <button class="rounded-lg border border-[#18181B] text-xs py-1.5">Tambah</button>
@@ -212,50 +182,3 @@
         </div>
     </div>
 </div>
-
-@push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
-    (() => {
-        let sakuinChartInstance = null;
-
-        function renderSakuinChart(labels, values) {
-            const canvas = document.getElementById('pureSpendingChart');
-            if (!canvas || typeof Chart === 'undefined') return;
-
-            const safeLabels = Array.isArray(labels) && labels.length ? labels : ['Belum ada data'];
-            const safeValues = Array.isArray(values) && values.length ? values : [1];
-
-            if (sakuinChartInstance) {
-                sakuinChartInstance.destroy();
-            }
-
-            sakuinChartInstance = new Chart(canvas, {
-                type: 'doughnut',
-                data: {
-                    labels: safeLabels,
-                    datasets: [{
-                        data: safeValues,
-                        backgroundColor: ['#1F4E3D', '#B45309', '#3F6212', '#52525B', '#A16207'],
-                        borderWidth: 1,
-                        borderColor: '#FFFFFF'
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'right' }
-                    }
-                }
-            });
-        }
-
-        const initialLabels = @json($chartLabels ?? []);
-        const initialValues = @json($chartValues ?? []);
-
-        document.addEventListener('DOMContentLoaded', () => renderSakuinChart(initialLabels, initialValues));
-        document.addEventListener('livewire:navigated', () => renderSakuinChart(initialLabels, initialValues));
-    })();
-</script>
-@endpush
