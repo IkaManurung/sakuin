@@ -1,0 +1,194 @@
+<div class="min-h-screen bg-[#F7F6F2] text-[#18181B]">
+    <div class="max-w-6xl mx-auto px-4 py-8 space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E2DC] pb-4">
+            <div>
+                <p class="text-xs uppercase tracking-widest text-[#64646B]">Sakuin Ledger</p>
+                <h1 class="text-2xl font-semibold tracking-tight">Ringkasan Keuangan</h1>
+            </div>
+            <button
+                type="button"
+                wire:click="$toggle('showManualForm')"
+                class="px-3.5 py-2 rounded-lg border border-[#E5E2DC] bg-white text-sm hover:border-[#18181B] transition"
+            >
+                {{ $showManualForm ? 'Tutup Form Biasa' : '+ Form Transaksi Biasa' }}
+            </button>
+        </div>
+
+        @if($flashMessage)
+            <div class="rounded-lg border border-[#1F4E3D]/30 bg-[#1F4E3D]/10 px-4 py-2.5 text-sm text-[#1F4E3D]">
+                {{ $flashMessage }}
+            </div>
+        @endif
+
+        @if($errorMessage)
+            <div class="rounded-lg border border-[#B45309]/40 bg-[#B45309]/10 px-4 py-2.5 text-sm text-[#B45309]">
+                {{ $errorMessage }}
+            </div>
+        @endif
+
+        {{-- KPI Cards --}}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white border border-[#E5E2DC] rounded-xl p-4">
+                <p class="text-xs text-[#64646B]">Saldo Aman Dipakai</p>
+                <p class="text-2xl font-semibold tabular-nums mt-1 text-[#1F4E3D]">
+                    Rp{{ number_format($safeSpendable, 0, ',', '.') }}
+                </p>
+            </div>
+            <div class="bg-white border border-[#E5E2DC] rounded-xl p-4">
+                <p class="text-xs text-[#64646B]">Total Fisik (Terkunci: Rp{{ number_format($lockedAmount, 0, ',', '.') }})</p>
+                <p class="text-2xl font-semibold tabular-nums mt-1">
+                    Rp{{ number_format($totalPhysical, 0, ',', '.') }}
+                </p>
+            </div>
+            <div class="bg-white border border-[#E5E2DC] rounded-xl p-4">
+                <p class="text-xs text-[#64646B]">Piutang Talangan Aktif</p>
+                <p class="text-2xl font-semibold tabular-nums mt-1 text-[#B45309]">
+                    Rp{{ number_format($openReceivables, 0, ',', '.') }}
+                </p>
+            </div>
+        </div>
+
+        {{-- Command Bar --}}
+        <div class="bg-white border border-[#E5E2DC] rounded-xl p-4 space-y-2">
+            <form wire:submit="submitCommand" class="flex flex-col sm:flex-row gap-2">
+                <input
+                    type="text"
+                    wire:model.live.debounce.200ms="commandText"
+                    placeholder="Ketik cepat: geprek 18k gopay · cetak banner 120k bca #himpunan · kopi 95k qris /4"
+                    class="flex-1 rounded-lg border border-[#E5E2DC] bg-[#F7F6F2] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#1F4E3D]"
+                />
+                <button
+                    type="submit"
+                    class="px-5 py-2.5 rounded-lg bg-[#1F4E3D] text-white text-sm font-medium hover:opacity-95"
+                >
+                    Catat Cepat
+                </button>
+            </form>
+
+            @if(($preview['amount'] ?? 0) > 0)
+                <div class="flex flex-wrap gap-4 text-xs text-[#64646B] pt-1">
+                    <span>Deskripsi: <strong class="text-[#18181B]">{{ $preview['description'] }}</strong></span>
+                    <span>Nominal: <strong class="text-[#18181B] tabular-nums">Rp{{ number_format($preview['amount'], 0, ',', '.') }}</strong></span>
+                    @if($preview['is_split'])
+                        <span class="text-[#B45309]">Split /{{ $preview['split_count'] }} (sisanya jadi piutang)</span>
+                    @endif
+                </div>
+            @endif
+        </div>
+
+        {{-- Form Transaksi Biasa --}}
+        @if($showManualForm)
+            <form wire:submit="saveManualTransaction" class="bg-white border border-[#E5E2DC] rounded-xl p-5 grid grid-cols-1 md:grid-cols-5 gap-3">
+                <select wire:model.live="manualType" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm">
+                    <option value="expense">Pengeluaran</option>
+                    <option value="income">Pemasukan</option>
+                    <option value="transfer">Transfer Dompet</option>
+                </select>
+
+                <select wire:model="manualWalletId" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm">
+                    @foreach($wallets as $w)
+                        <option value="{{ $w->id }}">{{ $w->name }}</option>
+                    @endforeach
+                </select>
+
+                @if($manualType === 'transfer')
+                    <select wire:model="toWalletId" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm">
+                        <option value="">Dompet tujuan...</option>
+                        @foreach($wallets as $w)
+                            <option value="{{ $w->id }}">{{ $w->name }}</option>
+                        @endforeach
+                    </select>
+                @else
+                    <select wire:model="manualEnvelopeId" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm">
+                        <option value="">Tanpa kantong</option>
+                        @foreach($envelopes as $e)
+                            <option value="{{ $e->id }}">{{ $e->name }} (#{{ $e->tag_slug }})</option>
+                        @endforeach
+                    </select>
+                @endif
+
+                <input type="number" wire:model="manualAmount" placeholder="Nominal (Rp)" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm tabular-nums" />
+                <input type="text" wire:model="manualDescription" placeholder="Keterangan" class="rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm" />
+
+                <div class="md:col-span-5 flex justify-end">
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-[#18181B] text-white text-sm">
+                        Simpan Transaksi
+                    </button>
+                </div>
+            </form>
+        @endif
+
+        {{-- Dompet & Kantong --}}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-white border border-[#E5E2DC] rounded-xl p-5 space-y-3">
+                <h2 class="text-sm font-semibold">Dompet Fisik</h2>
+                <div class="space-y-2">
+                    @foreach($wallets as $w)
+                        <div class="flex items-center justify-between text-sm border-b border-[#E5E2DC]/70 pb-2">
+                            <span>{{ $w->name }} <span class="text-xs text-[#64646B]">({{ $w->slug }})</span></span>
+                            <span class="tabular-nums font-medium">Rp{{ number_format($w->balance, 0, ',', '.') }}</span>
+                        </div>
+                    @endforeach
+                </div>
+                <form wire:submit="addWallet" class="flex gap-2 pt-2">
+                    <input type="text" wire:model="newWalletName" placeholder="Nama dompet (mis. DANA)" class="flex-1 rounded-lg border border-[#E5E2DC] px-3 py-1.5 text-sm" />
+                    <input type="number" wire:model="newWalletBalance" placeholder="Saldo" class="w-28 rounded-lg border border-[#E5E2DC] px-3 py-1.5 text-sm tabular-nums" />
+                    <button class="px-3 py-1.5 rounded-lg border border-[#18181B] text-xs">Tambah</button>
+                </form>
+            </div>
+
+            <div class="bg-white border border-[#E5E2DC] rounded-xl p-5 space-y-3">
+                <h2 class="text-sm font-semibold">Kantong Virtual</h2>
+                <div class="space-y-2">
+                    @foreach($envelopes as $e)
+                        <div class="flex items-center justify-between text-sm border-b border-[#E5E2DC]/70 pb-2">
+                            <div>
+                                <span>{{ $e->name }}</span>
+                                <span class="text-xs text-[#64646B]">#{{ $e->tag_slug }}</span>
+                                @if($e->is_locked)
+                                    <span class="ml-1 text-[11px] px-1.5 py-0.5 rounded bg-[#B45309]/15 text-[#B45309]">Terkunci</span>
+                                @endif
+                            </div>
+                            <span class="tabular-nums font-medium">Rp{{ number_format($e->allocated_amount, 0, ',', '.') }}</span>
+                        </div>
+                    @endforeach
+                </div>
+                <form wire:submit="addEnvelope" class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2">
+                    <input type="text" wire:model="newEnvelopeName" placeholder="Nama kantong" class="rounded-lg border border-[#E5E2DC] px-2.5 py-1.5 text-sm" />
+                    <select wire:model="newEnvelopeType" class="rounded-lg border border-[#E5E2DC] px-2 py-1.5 text-sm">
+                        <option value="personal">Pribadi</option>
+                        <option value="organization">Organisasi</option>
+                        <option value="savings">Tabungan</option>
+                        <option value="smoother">Smoother</option>
+                    </select>
+                    <input type="number" wire:model="newEnvelopeAllocated" placeholder="Alokasi" class="rounded-lg border border-[#E5E2DC] px-2.5 py-1.5 text-sm tabular-nums" />
+                    <button class="rounded-lg border border-[#18181B] text-xs py-1.5">Tambah</button>
+                </form>
+            </div>
+        </div>
+
+        {{-- Riwayat Transaksi --}}
+        <div class="bg-white border border-[#E5E2DC] rounded-xl p-5">
+            <h2 class="text-sm font-semibold mb-3">Mutasi Terbaru</h2>
+            <div class="divide-y divide-[#E5E2DC]/70 text-sm">
+                @forelse($transactions as $tx)
+                    <div class="py-2.5 flex items-center justify-between gap-4">
+                        <div>
+                            <p class="font-medium">{{ $tx->description }}</p>
+                            <p class="text-xs text-[#64646B]">
+                                {{ $tx->wallet?->name }}
+                                @if($tx->envelope) · #{{ $tx->envelope->tag_slug }} @endif
+                                · {{ $tx->type }}
+                            </p>
+                        </div>
+                        <span class="tabular-nums font-medium {{ in_array($tx->type, ['income', 'receivable_paid']) ? 'text-[#1F4E3D]' : 'text-[#18181B]' }}">
+                            {{ in_array($tx->type, ['income', 'receivable_paid']) ? '+' : '-' }}Rp{{ number_format($tx->amount, 0, ',', '.') }}
+                        </span>
+                    </div>
+                @empty
+                    <p class="text-xs text-[#64646B]">Belum ada transaksi.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+</div>
