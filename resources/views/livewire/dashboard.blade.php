@@ -105,6 +105,7 @@
                         <option value="expense">Pengeluaran</option>
                         <option value="income">Pemasukan</option>
                         <option value="transfer">Transfer Dompet</option>
+                        <option value="receivable_paid">Pelunasan Piutang</option>
                     </select>
 
                     <select wire:model="manualWalletId" class="rounded-lg border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-sm">
@@ -120,6 +121,10 @@
                                 <option value="{{ $w->id }}">{{ $w->name }}</option>
                             @endforeach
                         </select>
+                    @elseif($manualType === 'receivable_paid')
+                        <div class="rounded-lg border border-dashed border-[#E5E2DC] bg-[#F7F6F2]/60 px-3 py-2 text-xs text-[#64646B] flex items-center">
+                            Masuk ke Piutang (tanpa kantong)
+                        </div>
                     @else
                         <select wire:model="manualEnvelopeId" class="rounded-lg border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-sm">
                             <option value="">Tanpa kantong</option>
@@ -130,7 +135,7 @@
                     @endif
 
                     <input type="number" wire:model="manualAmount" placeholder="Nominal (Rp)" class="rounded-lg border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-sm tabular-nums" />
-                    <input type="text" wire:model="manualDescription" placeholder="Keterangan" class="rounded-lg border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-sm" />
+                    <input type="text" wire:model="manualDescription" placeholder="Keterangan (mis. Budi bayar kopi)" class="rounded-lg border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-sm" />
 
                     <button type="submit" class="px-4 py-2 rounded-lg bg-[#18181B] text-white text-sm font-medium hover:opacity-95">
                         Simpan

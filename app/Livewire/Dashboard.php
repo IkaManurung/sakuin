@@ -148,7 +148,7 @@ class Dashboard extends Component
         $this->flashMessage = null;
 
         $this->validate([
-            'manualType' => 'required|in:income,expense,transfer',
+            'manualType' => 'required|in:income,expense,transfer,receivable_paid',
             'manualWalletId' => 'required|exists:wallets,id',
             'manualAmount' => 'required|integer|min:1',
             'manualDescription' => 'required|string|max:160',
@@ -157,9 +157,9 @@ class Dashboard extends Component
 
         $user = $this->currentUser();
         $wallet = Wallet::where('user_id', $user->id)->findOrFail($this->manualWalletId);
-        $envelope = $this->manualEnvelopeId
-            ? Envelope::where('user_id', $user->id)->find($this->manualEnvelopeId)
-            : null;
+        $envelope = ($this->manualType === 'receivable_paid' || ! $this->manualEnvelopeId)
+            ? null
+            : Envelope::where('user_id', $user->id)->find($this->manualEnvelopeId);
 
         DB::transaction(function () use ($user, $wallet, $envelope) {
             if ($this->manualType === 'transfer') {
@@ -185,16 +185,20 @@ class Dashboard extends Component
                 'user_id' => $user->id,
                 'wallet_id' => $wallet->id,
                 'envelope_id' => $envelope?->id,
-                'category_id' => $this->manualCategoryId,
+                'category_id' => $this->manualType === 'receivable_paid' ? null : $this->manualCategoryId,
                 'type' => $this->manualType,
                 'amount' => $this->manualAmount,
-                'description' => $this->manualDescription,
+                'description' => $this->manualType === 'receivable_paid'
+                    ? 'Pelunasan talangan: ' . $this->manualDescription
+                    : $this->manualDescription,
                 'transaction_date' => now(),
             ]);
 
-            if ($this->manualType === 'income') {
+            if ($this->manualType === 'income' || $this->manualType === 'receivable_paid') {
                 $wallet->increment('balance', $this->manualAmount);
-                $envelope?->increment('allocated_amount', $this->manualAmount);
+                if ($this->manualType === 'income') {
+                    $envelope?->increment('allocated_amount', $this->manualAmount);
+                }
             } else {
                 $wallet->decrement('balance', $this->manualAmount);
                 if ($envelope) {
@@ -206,7 +210,9 @@ class Dashboard extends Component
         $this->manualAmount = 0;
         $this->manualDescription = '';
         $this->showManualForm = false;
-        $this->flashMessage = 'Transaksi manual tersimpan.';
+        $this->flashMessage = $this->manualType === 'receivable_paid'
+            ? 'Pelunasan piutang tersimpan.'
+            : 'Transaksi manual tersimpan.';
     }
 
     public function addWallet(): void
