@@ -32,11 +32,18 @@
                     </div>
                     <div>
                         <label class="text-xs text-[#64646B]">Dibayar Dulu Oleh</label>
-                        <select wire:model="paidByMemberId" class="mt-1 w-full rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm">
+                        <input
+                            type="text"
+                            wire:model="paidByName"
+                            list="split-members-list"
+                            placeholder="Ketik nama (mis. Raka, Budi, Sinta)"
+                            class="mt-1 w-full rounded-lg border border-[#E5E2DC] px-3 py-2 text-sm"
+                        />
+                        <datalist id="split-members-list">
                             @foreach($members as $m)
-                                <option value="{{ $m->id }}">{{ $m->name }}</option>
+                                <option value="{{ $m->name }}"></option>
                             @endforeach
-                        </select>
+                        </datalist>
                     </div>
                 </div>
 
